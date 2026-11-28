@@ -135,6 +135,9 @@ async function main() {
   let openBtn: HTMLElement | null = null;
   const closeFlyout = () => {
     flyout.hidden = true;
+    flyout.classList.remove("mobile-sheet");
+    flyout.style.left = "";
+    flyout.style.top = "";
     openBtn?.classList.remove("open");
     openBtn = null;
   };
@@ -143,19 +146,19 @@ async function main() {
     closeFlyout();
     flyout.replaceChildren();
     fill(flyout);
+    const isMobile = window.matchMedia("(max-width: 760px)").matches;
+    flyout.classList.toggle("mobile-sheet", isMobile);
     flyout.hidden = false;
     openBtn = btn;
     btn.classList.add("open");
-    const main = $("main").getBoundingClientRect();
-    const b = btn.getBoundingClientRect();
-    if (window.matchMedia("(max-width: 760px)").matches) {
-      const width = flyout.getBoundingClientRect().width;
-      const left = Math.max(6, Math.min(b.left + b.width / 2 - main.left - width / 2, main.width - width - 6));
-      flyout.style.left = `${left}px`;
-      const railHeight = $("rail").getBoundingClientRect().height;
-      const top = Math.max(6, main.height - railHeight - flyout.offsetHeight - 8);
-      flyout.style.top = `${top}px`;
+    if (isMobile) {
+      // A full-width overlay sheet keeps the chart at its normal size beneath it.
+      // The menu is not squeezed into the narrow space beside the toolbar.
+      flyout.style.left = "";
+      flyout.style.top = "";
     } else {
+      const main = $("main").getBoundingClientRect();
+      const b = btn.getBoundingClientRect();
       flyout.style.left = `${b.right - main.left + 6}px`;
       const top = Math.max(6, Math.min(b.top - main.top, main.height - flyout.offsetHeight - 6));
       flyout.style.top = `${top}px`;
