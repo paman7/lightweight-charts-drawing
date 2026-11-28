@@ -34,6 +34,14 @@ export function setupDemoIntegrations(dm: DrawingManager, chart: IChartApi, seri
   market.append(symbol, interval, feedStatus);
   top.insertBefore(market, top.querySelector(".spacer"));
 
+  const authToggle = control<HTMLButtonElement>("button", "Account");
+  authToggle.className = "auth-toggle";
+  authToggle.type = "button";
+  authToggle.setAttribute("aria-expanded", "false");
+  authToggle.setAttribute("aria-label", "Show sign-in and drawing sync controls");
+  const syncStatus = control<HTMLSpanElement>("span", "Supabase setup required");
+  syncStatus.className = "sync-status";
+  syncStatus.setAttribute("aria-live", "polite");
   const auth = control<HTMLDivElement>("div");
   auth.className = "auth-controls";
   const email = control<HTMLInputElement>("input");
@@ -44,10 +52,15 @@ export function setupDemoIntegrations(dm: DrawingManager, chart: IChartApi, seri
   const signUp = control<HTMLButtonElement>("button", "Sign up");
   const signOut = control<HTMLButtonElement>("button", "Sign out");
   const clearSaved = control<HTMLButtonElement>("button", "Clear saved");
-  const syncStatus = control<HTMLSpanElement>("span", "Supabase setup required");
-  syncStatus.className = "sync-status";
-  auth.append(email, password, signIn, signUp, signOut, clearSaved, syncStatus);
+  auth.append(email, password, signIn, signUp, signOut, clearSaved);
+  top.insertBefore(authToggle, top.querySelector(".spacer"));
+  top.insertBefore(syncStatus, top.querySelector(".spacer"));
   top.insertBefore(auth, top.querySelector(".spacer"));
+  authToggle.addEventListener("click", () => {
+    const open = auth.classList.toggle("is-open");
+    authToggle.setAttribute("aria-expanded", String(open));
+    authToggle.textContent = open ? "Close" : "Account";
+  });
 
   const store = new SupabaseDrawingStore(dm, (s) => { syncStatus.textContent = s; });
   store.attach();
