@@ -8,10 +8,23 @@ export interface MarketDataProvider {
 }
 
 export function mapBinanceKline(row: unknown): Candle {
-  if (!Array.isArray(row) || row.length < 6) throw new Error("Invalid Binance kline");
+  let openTime: unknown;
+  let open: unknown;
+  let high: unknown;
+  let low: unknown;
+  let close: unknown;
+  if (Array.isArray(row) && row.length >= 6) {
+    [openTime, open, high, low, close] = row;
+  } else if (row !== null && typeof row === "object") {
+    // REST klines are arrays; WebSocket kline events use an object with t/o/h/l/c.
+    const kline = row as Record<string, unknown>;
+    ({ t: openTime, o: open, h: high, l: low, c: close } = kline);
+  } else {
+    throw new Error("Invalid Binance kline");
+  }
   const candle: Candle = {
-    time: Math.floor(Number(row[0]) / 1000),
-    open: Number(row[1]), high: Number(row[2]), low: Number(row[3]), close: Number(row[4]),
+    time: Math.floor(Number(openTime) / 1000),
+    open: Number(open), high: Number(high), low: Number(low), close: Number(close),
   };
   if (!Object.values(candle).every(Number.isFinite) || candle.time <= 0) throw new Error("Invalid candle values");
   return candle;
