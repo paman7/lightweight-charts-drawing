@@ -11,6 +11,8 @@ export class SupabaseDrawingStore {
   private unsubscribe: Array<() => void> = [];
   private symbol = "BTCUSDT";
   private busy = false;
+  private readonly onlineHandler = () => { if (this.session) void this.save(); };
+  private readonly offlineHandler = () => this.status("Offline — edits are queued locally");
   constructor(private readonly manager: DrawingManager, private readonly status: (text: string) => void) {
     if (supabaseUrl && anonKey) {
       try { this.session = JSON.parse(localStorage.getItem("lwcd-supabase-session") ?? "null") as Session | null; } catch { this.session = null; }
@@ -94,7 +96,7 @@ export class SupabaseDrawingStore {
     } catch (error) { this.status(`Save error: ${(error as Error).message} · retry on next edit`); }
     finally { this.busy = false; }
   }
-  async clearAll(): Promise<void> {
+  private pendingKey(): string { return `lwcd-pending-drawings:${this.session?.user.id ?? "guest"}:${this.symbol}`; }\n  async clearAll(): Promise<void> {
     if (!this.session || !confirm(`Delete saved drawings for ${this.symbol}?`)) return;
     try {
       const response = await this.request(`/rest/v1/drawings?symbol=eq.${encodeURIComponent(this.symbol)}&user_id=eq.${this.session.user.id}`, { method: "DELETE" });
@@ -105,6 +107,6 @@ export class SupabaseDrawingStore {
   }
   dispose(): void {
     if (this.timer !== undefined) clearTimeout(this.timer);
-    this.unsubscribe.forEach((fn) => fn());
+    this.unsubscribe.forEach((fn) => fn());\n    window.removeEventListener("online", this.onlineHandler);\n    window.removeEventListener("offline", this.offlineHandler);
   }
 }
