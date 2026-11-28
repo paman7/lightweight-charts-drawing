@@ -58,7 +58,7 @@ export class SupabaseDrawingStore {
       this.status("Saving…");
       this.timer = window.setTimeout(() => void this.save(), 500);
     };
-    for (const event of ["add", "update", "remove", "change"] as const) this.unsubscribe.push(this.manager.on(event, schedule));
+    this.unsubscribe.push(\n      this.manager.on("add", schedule),\n      this.manager.on("update", schedule),\n      this.manager.on("remove", schedule),\n      this.manager.on("change", schedule),\n    );
   }
   async load(symbol = this.symbol): Promise<void> {
     if (!this.session) { this.status(this.configured ? "Sign in to sync drawings" : "Supabase not configured"); return; }
