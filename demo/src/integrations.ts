@@ -3,7 +3,6 @@ import type { DrawingManager } from "../../src";
 import { BinanceProvider, parseOfflineCsv, type Candle, type FeedState, type Interval } from "./data/market-data";
 import { SupabaseDrawingStore } from "./persistence/supabase-drawings";
 
-type DemoWindow = Window & { dm?: DrawingManager };
 const intervals: Interval[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 const symbols = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "ADAUSDT", "LINKUSDT"];
 
