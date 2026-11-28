@@ -188,3 +188,23 @@ npm run build:demo  # dist-demo/ (GitHub Pages)
 ## License
 
 MIT
+
+
+## Demo: live market data and Supabase drawings
+
+The demo starts with live Binance Spot candles (no API key required). Choose a supported symbol and interval in the header. Historical candles are loaded through Binance REST; the current candle is updated through the WebSocket stream. The feed indicator reports live, connecting, stale, or offline status and reconnects with exponential backoff. If REST history cannot be loaded, the bundled `demo/public/SPY.csv` is used as an offline chart fallback.
+
+### Supabase setup (optional)
+
+1. Create a Supabase project and run [`demo/supabase/schema.sql`](demo/supabase/schema.sql) in the SQL Editor.
+2. In the project settings, copy the Project URL and anon/public key. Never put a service-role key in browser code.
+3. Create `.env.local` in the repository root:
+
+   ```env
+   VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+   ```
+
+4. Run `npm run demo`, then use the Email sign-in or Sign up controls. Email confirmation may need to be completed depending on your Supabase Auth settings.
+
+Drawings are saved per authenticated user and market symbol (not timeframe), using the library's existing `exportJSON()` / `importJSON()` format. Changes are debounced by about 500 ms. Row Level Security restricts each row to its owner. The demo uses the Supabase Auth and PostgREST HTTP APIs directly, so no service-role credential or additional browser SDK is required. A failed save is shown in the status; editing again retries the save.
