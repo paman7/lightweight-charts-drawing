@@ -40,13 +40,22 @@ async function main() {
   const rows = csv.trim().split("\n").slice(1).map((l) => l.split(",").map(Number));
   const data = rows.slice(-600).map(([t, o, h, l, c]) => ({ time: t as Time, open: o, high: h, low: l, close: c }));
   const chart = createChart($("chart"), {
-    autoSize: true,
+    autoSize: false,
     layout: { background: { color: "#0f0f0f" }, textColor: "#dbdbdb", fontFamily: getComputedStyle(document.body).fontFamily },
     grid: { vertLines: { color: "#1f1f1f" }, horzLines: { color: "#1f1f1f" } },
     rightPriceScale: { borderColor: "#2e2e2e" },
     timeScale: { borderColor: "#2e2e2e", rightOffset: 12 },
     crosshair: { vertLine: { color: "#9598a1", labelBackgroundColor: "#363a45" }, horzLine: { color: "#9598a1", labelBackgroundColor: "#363a45" } },
   });
+  const resizeChart = () => {
+    const rect = $("chartWrap").getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) chart.resize(Math.round(rect.width), Math.round(rect.height));
+  };
+  const resizeObserver = new ResizeObserver(resizeChart);
+  resizeObserver.observe($("chartWrap"));
+  window.addEventListener("resize", resizeChart);
+  window.addEventListener("orientationchange", resizeChart);
+  resizeChart();
   const series = chart.addSeries(CandlestickSeries, { upColor: "#089981", downColor: "#f23645", borderVisible: false, wickUpColor: "#089981", wickDownColor: "#f23645" });
   series.setData(data);
   chart.timeScale().setVisibleLogicalRange({ from: data.length - 160, to: data.length + 12 });
@@ -60,7 +69,34 @@ async function main() {
     else url.searchParams.delete("keyboard");
     location.assign(url.toString());
   });
-  const dm = new DrawingManager(chart, series, { magnet: "off", keyboard: !keyboardOff, touchHitTolerance: 16 });
+  const dm = new DrawingManager(chart, series, { magnet: "off", keyboard: !keyboardOff, touchHitTolerance: 22 });
+  const chartWrap = $("chartWrap");
+  const refreshTouchMode = () => chartWrap.classList.toggle("interaction-active", !!dm.tool() || dm.selection().length > 0);
+  dm.on("tool", refreshTouchMode);
+  dm.on("selection", refreshTouchMode);
+  dm.on("gestureEnd", refreshTouchMode);
+  refreshTouchMode();
+  const mobileActions = $("mobile-actions");
+  const mobileCancel = $("mobile-cancel");
+  const mobileDone = $("mobile-done");
+  const mobileDelete = $("mobile-delete");
+  const refreshMobileActions = () => {
+    const activeTool = !!dm.tool();
+    const selected = dm.selection().length > 0;
+    mobileActions.hidden = !activeTool && !selected;
+    mobileCancel.hidden = !activeTool;
+    mobileDone.hidden = !activeTool;
+    mobileDelete.hidden = !selected;
+  };
+  mobileCancel.addEventListener("click", () => { dm.cancelPending(); dm.setTool(null); dm.select([]); });
+  mobileDone.addEventListener("click", () => { dm.setTool(null); });
+  mobileDelete.addEventListener("click", () => {
+    for (const id of dm.selection()) if (!dm.get(id)?.locked) dm.remove(id);
+  });
+  dm.on("tool", refreshMobileActions);
+  dm.on("selection", refreshMobileActions);
+  dm.on("gestureEnd", refreshMobileActions);
+  refreshMobileActions();
   Object.assign(window, { dm, chart, series, lwcd });
   setupDemoIntegrations(dm, chart, series);
 
@@ -112,9 +148,18 @@ async function main() {
     btn.classList.add("open");
     const main = $("main").getBoundingClientRect();
     const b = btn.getBoundingClientRect();
-    flyout.style.left = `${b.right - main.left + 6}px`;
-    const top = Math.max(6, Math.min(b.top - main.top, main.height - flyout.offsetHeight - 6));
-    flyout.style.top = `${top}px`;
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      const width = flyout.getBoundingClientRect().width;
+      const left = Math.max(6, Math.min(b.left + b.width / 2 - main.left - width / 2, main.width - width - 6));
+      flyout.style.left = `${left}px`;
+      const railHeight = $("rail").getBoundingClientRect().height;
+      const top = Math.max(6, main.height - railHeight - flyout.offsetHeight - 8);
+      flyout.style.top = `${top}px`;
+    } else {
+      flyout.style.left = `${b.right - main.left + 6}px`;
+      const top = Math.max(6, Math.min(b.top - main.top, main.height - flyout.offsetHeight - 6));
+      flyout.style.top = `${top}px`;
+    }
   };
   document.addEventListener("pointerdown", (e) => {
     if (flyout.hidden) return;
