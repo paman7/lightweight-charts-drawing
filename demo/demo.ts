@@ -11,11 +11,20 @@
  * «Keyboard off» reloads with `?keyboard=off` because the option is set once
  * at DrawingManager construction.
  */
-import { CandlestickSeries, createChart, type Time } from "lightweight-charts";
+import type { Time } from "lightweight-charts";
+
+declare global {
+  interface Window {
+    LightweightCharts: typeof import("lightweight-charts");
+  }
+}
+
+const { CandlestickSeries, createChart } = window.LightweightCharts;
 import * as lwcd from "../src";
 import { cacheImage, decodeImage, DrawingManager, isAnchorable, VERSION, type Drawing, type DrawingKind, type MagnetMode } from "../src";
 import { ICONS } from "./icons";
 import { TOOL_COUNT, TOOL_GROUPS, type ToolEntry } from "./tool-groups";
+import { setupDemoIntegrations } from "./src/integrations";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, html?: string) => {
@@ -39,13 +48,22 @@ async function main() {
   const rows = csv.trim().split("\n").slice(1).map((l) => l.split(",").map(Number));
   const data = rows.slice(-600).map(([t, o, h, l, c]) => ({ time: t as Time, open: o, high: h, low: l, close: c }));
   const chart = createChart($("chart"), {
-    autoSize: true,
+    autoSize: false,
     layout: { background: { color: "#0f0f0f" }, textColor: "#dbdbdb", fontFamily: getComputedStyle(document.body).fontFamily },
     grid: { vertLines: { color: "#1f1f1f" }, horzLines: { color: "#1f1f1f" } },
     rightPriceScale: { borderColor: "#2e2e2e" },
     timeScale: { borderColor: "#2e2e2e", rightOffset: 12 },
     crosshair: { vertLine: { color: "#9598a1", labelBackgroundColor: "#363a45" }, horzLine: { color: "#9598a1", labelBackgroundColor: "#363a45" } },
   });
+  const resizeChart = () => {
+    const rect = $("chartWrap").getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) chart.resize(Math.round(rect.width), Math.round(rect.height));
+  };
+  const resizeObserver = new ResizeObserver(resizeChart);
+  resizeObserver.observe($("chartWrap"));
+  window.addEventListener("resize", resizeChart);
+  window.addEventListener("orientationchange", resizeChart);
+  resizeChart();
   const series = chart.addSeries(CandlestickSeries, { upColor: "#089981", downColor: "#f23645", borderVisible: false, wickUpColor: "#089981", wickDownColor: "#f23645" });
   series.setData(data);
   chart.timeScale().setVisibleLogicalRange({ from: data.length - 160, to: data.length + 12 });
@@ -59,8 +77,36 @@ async function main() {
     else url.searchParams.delete("keyboard");
     location.assign(url.toString());
   });
-  const dm = new DrawingManager(chart, series, { magnet: "off", keyboard: !keyboardOff, touchHitTolerance: 16 });
+  const dm = new DrawingManager(chart, series, { magnet: "off", keyboard: !keyboardOff, touchHitTolerance: 22 });
+  const chartWrap = $("chartWrap");
+  const refreshTouchMode = () => chartWrap.classList.toggle("interaction-active", !!dm.tool() || dm.selection().length > 0);
+  dm.on("tool", refreshTouchMode);
+  dm.on("selection", refreshTouchMode);
+  dm.on("gestureEnd", refreshTouchMode);
+  refreshTouchMode();
+  const mobileActions = $("mobile-actions");
+  const mobileCancel = $("mobile-cancel");
+  const mobileDone = $("mobile-done");
+  const mobileDelete = $("mobile-delete");
+  const refreshMobileActions = () => {
+    const activeTool = !!dm.tool();
+    const selected = dm.selection().length > 0;
+    mobileActions.hidden = !activeTool && !selected;
+    mobileCancel.hidden = !activeTool;
+    mobileDone.hidden = !activeTool;
+    mobileDelete.hidden = !selected;
+  };
+  mobileCancel.addEventListener("click", () => { dm.cancelPending(); dm.setTool(null); dm.select([]); });
+  mobileDone.addEventListener("click", () => { dm.setTool(null); });
+  mobileDelete.addEventListener("click", () => {
+    for (const id of dm.selection()) if (!dm.get(id)?.locked) dm.remove(id);
+  });
+  dm.on("tool", refreshMobileActions);
+  dm.on("selection", refreshMobileActions);
+  dm.on("gestureEnd", refreshMobileActions);
+  refreshMobileActions();
   Object.assign(window, { dm, chart, series, lwcd });
+  setupDemoIntegrations(dm, chart, series);
 
   $("version").textContent = `v${VERSION}`;
   $("github").innerHTML = ICONS.github;
@@ -97,6 +143,9 @@ async function main() {
   let openBtn: HTMLElement | null = null;
   const closeFlyout = () => {
     flyout.hidden = true;
+    flyout.classList.remove("mobile-sheet");
+    flyout.style.left = "";
+    flyout.style.top = "";
     openBtn?.classList.remove("open");
     openBtn = null;
   };
@@ -105,14 +154,23 @@ async function main() {
     closeFlyout();
     flyout.replaceChildren();
     fill(flyout);
+    const isMobile = window.matchMedia("(max-width: 760px), (pointer: coarse) and (max-width: 1100px)").matches;
+    flyout.classList.toggle("mobile-sheet", isMobile);
     flyout.hidden = false;
     openBtn = btn;
     btn.classList.add("open");
-    const main = $("main").getBoundingClientRect();
-    const b = btn.getBoundingClientRect();
-    flyout.style.left = `${b.right - main.left + 6}px`;
-    const top = Math.max(6, Math.min(b.top - main.top, main.height - flyout.offsetHeight - 6));
-    flyout.style.top = `${top}px`;
+    if (isMobile) {
+      // A full-width overlay sheet keeps the chart at its normal size beneath it.
+      // The menu is not squeezed into the narrow space beside the toolbar.
+      flyout.style.left = "";
+      flyout.style.top = "";
+    } else {
+      const main = $("main").getBoundingClientRect();
+      const b = btn.getBoundingClientRect();
+      flyout.style.left = `${b.right - main.left + 6}px`;
+      const top = Math.max(6, Math.min(b.top - main.top, main.height - flyout.offsetHeight - 6));
+      flyout.style.top = `${top}px`;
+    }
   };
   document.addEventListener("pointerdown", (e) => {
     if (flyout.hidden) return;
@@ -120,9 +178,23 @@ async function main() {
     if (!flyout.contains(t) && !openBtn?.contains(t)) closeFlyout();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFlyout(); });
-  const item = (label: string, hintText: string, onClick: () => void, active = false) => {
+  const toolGlyph = (kind: string) => {
+    const k = kind.toLowerCase();
+    let body = '<path d="M3 15 15 3M5 5h.01M15 15h.01" stroke-linecap="round"/><circle cx="4" cy="16" r="1.5"/><circle cx="16" cy="4" r="1.5"/>';
+    if (/fib|gann|pitchfan/.test(k)) body = '<path d="M3 4h14M3 8h14M3 12h14M3 16h14M4 16 16 4" stroke-linecap="round"/>';
+    else if (/channel|pitchfork|fan|vwap|volume-profile/.test(k)) body = '<path d="M3 15 15 3M3 10 10 3M8 15 15 8M3 6h12" stroke-linecap="round"/>';
+    else if (/pattern|wave|cycle|path|polyline|curve/.test(k)) body = '<path d="m2 14 4-8 4 5 4-7 4 8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="2" cy="14" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="10" cy="11" r="1"/><circle cx="14" cy="4" r="1"/>';
+    else if (/text|note|comment|label|callout|signpost/.test(k)) body = '<path d="M3 4h14M10 4v13M7 17h6" stroke-linecap="round"/>';
+    else if (/position|rectangle|box|profile|table|sector/.test(k)) body = '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M8 3v14"/>';
+    else if (/circle|ellipse|arc/.test(k)) body = '<circle cx="10" cy="10" r="7"/><path d="M10 3v7h7" stroke-linecap="round"/>';
+    else if (/horizontal/.test(k)) body = '<path d="M2 10h16" stroke-linecap="round"/><circle cx="10" cy="10" r="2"/>';
+    else if (/vertical/.test(k)) body = '<path d="M10 2v16" stroke-linecap="round"/><circle cx="10" cy="10" r="2"/>';
+    return `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  };
+  const item = (label: string, hintText: string, onClick: () => void, active = false, kind?: string) => {
     const b = el("button", `fly-item${active ? " active" : ""}`);
-    b.append(el("span", "", label));
+    if (kind) b.append(el("span", "fly-icon", toolGlyph(kind)));
+    b.append(el("span", "fly-label", label));
     if (hintText) b.append(el("span", "hint", hintText));
     b.onclick = () => { closeFlyout(); onClick(); };
     return b;
@@ -154,7 +226,7 @@ async function main() {
     b.onclick = () => openFlyout(b, (f) => {
       for (const s of g.sections) {
         f.append(el("div", "fly-head", s.header ?? g.title));
-        for (const t of s.tools) f.append(item(t.title, t.placement, () => arm(t.kind), dm.tool() === t.kind));
+        for (const t of s.tools) f.append(item(t.title, t.placement, () => arm(t.kind), dm.tool() === t.kind, t.kind));
       }
     });
   }
