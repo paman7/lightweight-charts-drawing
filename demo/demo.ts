@@ -16,6 +16,7 @@ import * as lwcd from "../src";
 import { cacheImage, decodeImage, DrawingManager, isAnchorable, VERSION, type Drawing, type DrawingKind, type MagnetMode } from "../src";
 import { ICONS } from "./icons";
 import { TOOL_COUNT, TOOL_GROUPS, type ToolEntry } from "./tool-groups";
+import { setupDemoIntegrations } from "./src/integrations";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, html?: string) => {
@@ -61,6 +62,7 @@ async function main() {
   });
   const dm = new DrawingManager(chart, series, { magnet: "off", keyboard: !keyboardOff, touchHitTolerance: 16 });
   Object.assign(window, { dm, chart, series, lwcd });
+  setupDemoIntegrations(dm, chart, series);
 
   $("version").textContent = `v${VERSION}`;
   $("github").innerHTML = ICONS.github;
