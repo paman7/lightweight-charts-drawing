@@ -146,7 +146,7 @@ async function main() {
     closeFlyout();
     flyout.replaceChildren();
     fill(flyout);
-    const isMobile = window.matchMedia("(max-width: 760px)").matches;
+    const isMobile = window.matchMedia("(max-width: 760px), (pointer: coarse) and (max-width: 1100px)").matches;
     flyout.classList.toggle("mobile-sheet", isMobile);
     flyout.hidden = false;
     openBtn = btn;
