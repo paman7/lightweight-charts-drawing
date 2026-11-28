@@ -55,7 +55,7 @@ export class BinanceProvider implements MarketDataProvider {
       socket.onmessage = (event) => {
         lastMessage = Date.now();
         try {
-          const msg = JSON.parse(String(event.data)) as { k?: unknown[] };
+          const msg = JSON.parse(String(event.data)) as { k?: unknown };
           if (msg.k) onCandle(mapBinanceKline(msg.k));
           onState("live");
         } catch { onState("stale"); }
