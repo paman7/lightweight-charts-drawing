@@ -52,6 +52,7 @@ export function setupDemoIntegrations(dm: DrawingManager, chart: IChartApi, seri
 
   const store = new SupabaseDrawingStore(dm, (s) => { syncStatus.textContent = s; });
   store.attach();
+  if (store.email) void store.load(symbol.value);
   if (!store.configured) syncStatus.title = "Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY";
   const authAction = async (isSignUp: boolean) => {
     try {
