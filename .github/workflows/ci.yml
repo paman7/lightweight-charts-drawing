@@ -29,3 +29,4 @@ jobs:
 
       # Build the distributable package as part of CI.
       - run: npm run build
+      - run: npm run build:demo
