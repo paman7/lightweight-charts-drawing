@@ -167,9 +167,23 @@ async function main() {
     if (!flyout.contains(t) && !openBtn?.contains(t)) closeFlyout();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFlyout(); });
-  const item = (label: string, hintText: string, onClick: () => void, active = false) => {
+  const toolGlyph = (kind: string) => {
+    const k = kind.toLowerCase();
+    let body = '<path d="M3 15 15 3M5 5h.01M15 15h.01" stroke-linecap="round"/><circle cx="4" cy="16" r="1.5"/><circle cx="16" cy="4" r="1.5"/>';
+    if (/fib|gann|pitchfan/.test(k)) body = '<path d="M3 4h14M3 8h14M3 12h14M3 16h14M4 16 16 4" stroke-linecap="round"/>';
+    else if (/channel|pitchfork|fan|vwap|volume-profile/.test(k)) body = '<path d="M3 15 15 3M3 10 10 3M8 15 15 8M3 6h12" stroke-linecap="round"/>';
+    else if (/pattern|wave|cycle|path|polyline|curve/.test(k)) body = '<path d="m2 14 4-8 4 5 4-7 4 8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="2" cy="14" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="10" cy="11" r="1"/><circle cx="14" cy="4" r="1"/>';
+    else if (/text|note|comment|label|callout|signpost/.test(k)) body = '<path d="M3 4h14M10 4v13M7 17h6" stroke-linecap="round"/>';
+    else if (/position|rectangle|box|profile|table|sector/.test(k)) body = '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M8 3v14"/>';
+    else if (/circle|ellipse|arc/.test(k)) body = '<circle cx="10" cy="10" r="7"/><path d="M10 3v7h7" stroke-linecap="round"/>';
+    else if (/horizontal/.test(k)) body = '<path d="M2 10h16" stroke-linecap="round"/><circle cx="10" cy="10" r="2"/>';
+    else if (/vertical/.test(k)) body = '<path d="M10 2v16" stroke-linecap="round"/><circle cx="10" cy="10" r="2"/>';
+    return `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  };
+  const item = (label: string, hintText: string, onClick: () => void, active = false, kind?: string) => {
     const b = el("button", `fly-item${active ? " active" : ""}`);
-    b.append(el("span", "", label));
+    if (kind) b.append(el("span", "fly-icon", toolGlyph(kind)));
+    b.append(el("span", "fly-label", label));
     if (hintText) b.append(el("span", "hint", hintText));
     b.onclick = () => { closeFlyout(); onClick(); };
     return b;
@@ -201,7 +215,7 @@ async function main() {
     b.onclick = () => openFlyout(b, (f) => {
       for (const s of g.sections) {
         f.append(el("div", "fly-head", s.header ?? g.title));
-        for (const t of s.tools) f.append(item(t.title, t.placement, () => arm(t.kind), dm.tool() === t.kind));
+        for (const t of s.tools) f.append(item(t.title, t.placement, () => arm(t.kind), dm.tool() === t.kind, t.kind));
       }
     });
   }
