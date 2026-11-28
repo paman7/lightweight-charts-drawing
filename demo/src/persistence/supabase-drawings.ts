@@ -158,8 +158,8 @@ export class SupabaseDrawingStore {
       }
     } catch (error) { this.status(`Load error: ${(error as Error).message}`); }
     finally {
-      this.busy = false;
-      if (shouldSave && navigator.onLine) void this.save();
+      if (generation === this.loadGeneration) this.busy = false;
+      if (generation === this.loadGeneration && shouldSave && navigator.onLine) void this.save();
     }
   }
   private async save(): Promise<void> {
