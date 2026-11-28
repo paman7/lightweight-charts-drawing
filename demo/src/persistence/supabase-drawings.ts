@@ -20,6 +20,7 @@ export class SupabaseDrawingStore {
   private symbol = "BTCUSDT";
   private busy = false;
   private dirty = false;
+  private loadGeneration = 0;
   private readonly onlineHandler = () => { if (this.session) void this.save(); };
   private readonly offlineHandler = () => this.status("Offline — edits are queued locally");
 
@@ -38,8 +39,8 @@ export class SupabaseDrawingStore {
     if (this.session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(this.session));
     else sessionStorage.removeItem(SESSION_KEY);
   }
-  private pendingKey(): string {
-    return `lwcd-pending-drawings:${this.session?.user.id ?? "guest"}:${this.symbol}`;
+  private pendingKey(symbol = this.symbol, userId = this.session?.user.id ?? "guest"): string {
+    return `lwcd-pending-drawings:${userId}:${symbol}`;
   }
   private async refreshSession(): Promise<void> {
     if (!this.session?.refresh_token || !supabaseUrl || !anonKey) throw new Error("Session expired. Please sign in again.");
@@ -131,6 +132,7 @@ export class SupabaseDrawingStore {
     window.addEventListener("offline", this.offlineHandler);
   }
   async load(symbol = this.symbol): Promise<void> {
+    const generation = ++this.loadGeneration;
     if (!this.session) { this.status(this.configured ? "Sign in to sync drawings" : "Supabase not configured"); return; }
     this.symbol = symbol;
     this.busy = true;
@@ -147,6 +149,7 @@ export class SupabaseDrawingStore {
         const response = await this.request(`/rest/v1/drawings?symbol=eq.${encodeURIComponent(symbol)}&select=payload&limit=1`);
         if (!response.ok) throw new Error(`Load failed (HTTP ${response.status})`);
         const rows = await response.json() as StoredRow[];
+        if (generation !== this.loadGeneration || symbol !== this.symbol) return;
         if (rows[0]?.payload != null) {
           const parsed = parseDrawings(rows[0].payload);
           this.manager.importJSON(JSON.stringify(parsed));
@@ -165,18 +168,21 @@ export class SupabaseDrawingStore {
     this.busy = true;
     this.dirty = false;
     const serialized = this.manager.exportJSON();
+    const symbol = this.symbol;
+    const userId = this.session.user.id;
+    const pendingKey = this.pendingKey(symbol, userId);
     try {
-      localStorage.setItem(this.pendingKey(), serialized);
+      localStorage.setItem(pendingKey, serialized);
       if (!navigator.onLine) { this.status("Offline — changes queued locally"); return; }
       const payload = JSON.parse(serialized) as unknown;
       const response = await this.request("/rest/v1/drawings?on_conflict=user_id,symbol", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ user_id: this.session.user.id, symbol: this.symbol, payload }),
+        body: JSON.stringify({ user_id: userId, symbol, payload }),
       });
       if (!response.ok) throw new Error(`Save failed (HTTP ${response.status})`);
-      if (this.manager.exportJSON() === serialized && !this.dirty) {
-        localStorage.removeItem(this.pendingKey());
+      if (this.symbol === symbol && this.manager.exportJSON() === serialized && !this.dirty) {
+        localStorage.removeItem(pendingKey);
         this.status("Saved");
       } else {
         this.dirty = true;
@@ -194,12 +200,14 @@ export class SupabaseDrawingStore {
   }
   async clearAll(): Promise<void> {
     if (!this.session || !confirm(`Delete saved drawings for ${this.symbol}?`)) return;
+    const symbol = this.symbol;
+    const userId = this.session.user.id;
     this.busy = true;
     try {
-      const response = await this.request(`/rest/v1/drawings?symbol=eq.${encodeURIComponent(this.symbol)}&user_id=eq.${this.session.user.id}`, { method: "DELETE" });
+      const response = await this.request(`/rest/v1/drawings?symbol=eq.${encodeURIComponent(symbol)}&user_id=eq.${userId}`, { method: "DELETE" });
       if (!response.ok) throw new Error(`Delete failed (HTTP ${response.status})`);
-      localStorage.removeItem(this.pendingKey());
-      this.manager.clear();
+      localStorage.removeItem(this.pendingKey(symbol, userId));
+      if (this.symbol === symbol) this.manager.clear();
       this.status("Saved drawings cleared");
     } catch (error) { this.status(`Delete error: ${(error as Error).message}`); }
     finally { this.busy = false; }
