@@ -7,6 +7,11 @@ describe("market data mapping", () => {
       time: 1700000000, open: 10, high: 12, low: 9, close: 11,
     });
   });
+  it("maps Binance WebSocket kline objects (including final candle updates)", () => {
+    expect(mapBinanceKline({ t: 1700000000000, o: "10", h: "12", l: "9", c: "11", x: true })).toEqual({
+      time: 1700000000, open: 10, high: 12, low: 9, close: 11,
+    });
+  });
   it("rejects malformed candle payloads", () => {
     expect(() => mapBinanceKline(["bad"])).toThrow("Invalid Binance kline");
   });
