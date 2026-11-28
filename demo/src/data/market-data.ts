@@ -52,11 +52,11 @@ export class BinanceProvider implements MarketDataProvider {
         if (stopped) return;
         onState("offline");
         const delay = Math.min(30_000, 1000 * 2 ** Math.min(retry++, 5));
-        timer = window.setTimeout(connect, delay);
+        timer = globalThis.setTimeout(connect, delay);
       };
     };
     connect();
-    const staleCheck = window.setInterval(() => {
+    const staleCheck = globalThis.setInterval(() => {
       if (!stopped && socket?.readyState === WebSocket.OPEN && Date.now() - lastMessage > 30_000) onState("stale");
     }, 5000);
     return () => {
