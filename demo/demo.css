@@ -127,7 +127,7 @@ body { padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-
   .feed-status { display: inline-block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
   #top #keyboard-off, #top label[title*="Keyboard"] { display: none !important; }
   #export, #import { order: 2; flex: 0 0 auto; }
-  .auth-toggle { order: 3; min-height: 44px; height: 44px; border: 1px solid var(--line); border-radius: 5px; background: none; padding: 0 12px; }
+  .auth-toggle { display: inline-flex; align-items: center; justify-content: center; order: 3; min-height: 44px; height: 44px; border: 1px solid var(--line); border-radius: 5px; background: none; padding: 0 12px; }
   .sync-status { order: 4; display: block !important; flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
   .auth-controls { order: 5; display: none; flex: 1 1 100%; flex-wrap: wrap; align-items: stretch; min-width: 0; padding: 4px 0; }
   .auth-controls.is-open { display: flex; }
