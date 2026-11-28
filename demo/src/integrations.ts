@@ -79,6 +79,10 @@ export function setupDemoIntegrations(dm: DrawingManager, chart: IChartApi, seri
     historyController = new AbortController();
     const pair = symbol.value;
     const tf = interval.value as Interval;
+    const symbolHeading = document.querySelector(".symbol b");
+    const intervalHeading = document.querySelector(".symbol .tf");
+    if (symbolHeading) symbolHeading.textContent = pair;
+    if (intervalHeading) intervalHeading.textContent = tf;
     feedStatus.textContent = "Loading history…";
     try {
       const history = await provider.history(pair, tf, 500, historyController.signal);
