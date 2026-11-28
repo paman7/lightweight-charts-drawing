@@ -2,37 +2,84 @@ import { parseDrawings, type DrawingManager } from "../../../src";
 
 const supabaseUrl = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env.VITE_SUPABASE_URL?.replace(/\/$/, "");
 const anonKey = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env.VITE_SUPABASE_ANON_KEY;
-type Session = { access_token: string; refresh_token?: string; user: { id: string; email?: string } };
+type Session = {
+  access_token: string;
+  refresh_token?: string;
+  expires_at?: number;
+  expires_in?: number;
+  user: { id: string; email?: string };
+};
 type StoredRow = { payload: unknown };
+const SESSION_KEY = "lwcd-supabase-session";
 
 export class SupabaseDrawingStore {
   private session: Session | null = null;
+  private refreshPromise: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private unsubscribe: Array<() => void> = [];
   private symbol = "BTCUSDT";
   private busy = false;
+  private dirty = false;
   private readonly onlineHandler = () => { if (this.session) void this.save(); };
   private readonly offlineHandler = () => this.status("Offline — edits are queued locally");
 
   constructor(private readonly manager: DrawingManager, private readonly status: (text: string) => void) {
     if (supabaseUrl && anonKey) {
-      try { this.session = JSON.parse(localStorage.getItem("lwcd-supabase-session") ?? "null") as Session | null; }
+      try { this.session = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "null") as Session | null; }
       catch { this.session = null; }
+      // Remove the earlier demo version's persistent token cache, if present.
+      localStorage.removeItem(SESSION_KEY);
     }
   }
   get configured(): boolean { return Boolean(supabaseUrl && anonKey); }
   get email(): string { return this.session?.user.email ?? ""; }
 
+  private persistSession(): void {
+    if (this.session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(this.session));
+    else sessionStorage.removeItem(SESSION_KEY);
+  }
   private pendingKey(): string {
     return `lwcd-pending-drawings:${this.session?.user.id ?? "guest"}:${this.symbol}`;
   }
+  private async refreshSession(): Promise<void> {
+    if (!this.session?.refresh_token || !supabaseUrl || !anonKey) throw new Error("Session expired. Please sign in again.");
+    if (this.refreshPromise) return this.refreshPromise;
+    this.refreshPromise = (async () => {
+      const response = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+        method: "POST",
+        headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: this.session?.refresh_token }),
+      });
+      const data = await response.json() as Session & { msg?: string; message?: string };
+      if (!response.ok || !data.access_token) {
+        this.session = null;
+        this.persistSession();
+        throw new Error(data.msg ?? data.message ?? "Session expired. Please sign in again.");
+      }
+      data.expires_at = Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600);
+      this.session = data;
+      this.persistSession();
+    })().finally(() => { this.refreshPromise = null; });
+    return this.refreshPromise;
+  }
   private async request(path: string, init: RequestInit = {}, auth = true): Promise<Response> {
     if (!supabaseUrl || !anonKey) throw new Error("Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY");
-    const headers = new Headers(init.headers);
-    headers.set("apikey", anonKey);
-    headers.set("Content-Type", "application/json");
-    headers.set("Authorization", auth && this.session?.access_token ? `Bearer ${this.session.access_token}` : `Bearer ${anonKey}`);
-    return fetch(`${supabaseUrl}${path}`, { ...init, headers });
+    if (auth && this.session?.expires_at && this.session.expires_at <= Math.floor(Date.now() / 1000) + 60) {
+      await this.refreshSession();
+    }
+    const send = () => {
+      const headers = new Headers(init.headers);
+      headers.set("apikey", anonKey);
+      headers.set("Content-Type", "application/json");
+      headers.set("Authorization", auth && this.session?.access_token ? `Bearer ${this.session.access_token}` : `Bearer ${anonKey}`);
+      return fetch(`${supabaseUrl}${path}`, { ...init, headers });
+    };
+    let response = await send();
+    if (auth && response.status === 401 && this.session?.refresh_token) {
+      await this.refreshSession();
+      response = await send();
+    }
+    return response;
   }
   async signIn(email: string, password: string, signUp = false): Promise<void> {
     const response = await this.request(`/auth/v1/${signUp ? "signup" : "token?grant_type=password"}`, {
@@ -40,15 +87,24 @@ export class SupabaseDrawingStore {
     }, false);
     const data = await response.json() as Session & { msg?: string; message?: string };
     if (!response.ok || !data.access_token) throw new Error(data.msg ?? data.message ?? "Supabase authentication failed");
+    data.expires_at = Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600);
     this.session = data;
-    localStorage.setItem("lwcd-supabase-session", JSON.stringify(data));
+    this.persistSession();
     await this.load(this.symbol);
   }
   signOut(): void {
+    const token = this.session?.access_token;
     this.session = null;
-    localStorage.removeItem("lwcd-supabase-session");
+    this.persistSession();
     if (this.timer !== undefined) clearTimeout(this.timer);
+    this.dirty = false;
     this.status("Signed out");
+    if (token && supabaseUrl && anonKey) {
+      void fetch(`${supabaseUrl}/auth/v1/logout`, {
+        method: "POST",
+        headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
+      }).catch(() => undefined);
+    }
   }
   setSymbol(symbol: string): void {
     this.symbol = symbol;
@@ -59,7 +115,8 @@ export class SupabaseDrawingStore {
   }
   attach(): void {
     const schedule = () => {
-      if (!this.session || this.busy) return;
+      if (!this.session) return;
+      if (this.busy) { this.dirty = true; return; }
       if (this.timer !== undefined) clearTimeout(this.timer);
       this.status("Saving…");
       this.timer = window.setTimeout(() => void this.save(), 500);
@@ -104,9 +161,11 @@ export class SupabaseDrawingStore {
   }
   private async save(): Promise<void> {
     if (!this.session) return;
+    if (this.busy) { this.dirty = true; return; }
     this.busy = true;
+    this.dirty = false;
+    const serialized = this.manager.exportJSON();
     try {
-      const serialized = this.manager.exportJSON();
       localStorage.setItem(this.pendingKey(), serialized);
       if (!navigator.onLine) { this.status("Offline — changes queued locally"); return; }
       const payload = JSON.parse(serialized) as unknown;
@@ -116,10 +175,22 @@ export class SupabaseDrawingStore {
         body: JSON.stringify({ user_id: this.session.user.id, symbol: this.symbol, payload }),
       });
       if (!response.ok) throw new Error(`Save failed (HTTP ${response.status})`);
-      localStorage.removeItem(this.pendingKey());
-      this.status("Saved");
+      if (this.manager.exportJSON() === serialized && !this.dirty) {
+        localStorage.removeItem(this.pendingKey());
+        this.status("Saved");
+      } else {
+        this.dirty = true;
+        this.status("Saving latest edits…");
+      }
     } catch (error) { this.status(`Save error: ${(error as Error).message} · retry when online or after next edit`); }
-    finally { this.busy = false; }
+    finally {
+      this.busy = false;
+      if (this.dirty && this.session) {
+        this.dirty = false;
+        if (this.timer !== undefined) clearTimeout(this.timer);
+        this.timer = window.setTimeout(() => void this.save(), 500);
+      }
+    }
   }
   async clearAll(): Promise<void> {
     if (!this.session || !confirm(`Delete saved drawings for ${this.symbol}?`)) return;
