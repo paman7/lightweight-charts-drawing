@@ -196,15 +196,17 @@ The demo starts with live Binance Spot candles (no API key required). Choose a s
 
 ### Supabase setup (optional)
 
-1. Create a Supabase project and run [`demo/supabase/schema.sql`](demo/supabase/schema.sql) in the SQL Editor.
-2. In the project settings, copy the Project URL and anon/public key. Never put a service-role key in browser code.
-3. Create `.env.local` in the repository root:
+1. Create a Supabase project. Open **SQL Editor**, paste [`demo/supabase/schema.sql`](demo/supabase/schema.sql), and run it to create the table and its access rules.
+2. Open **Authentication → Providers → Email** and enable Email sign-in. Choose whether email confirmation is required.
+3. In **Authentication → URL Configuration**, set Site URL to `http://localhost:3000`. If email confirmation is enabled, add `http://localhost:3000/**` to Redirect URLs.
+4. In **Project Settings → API**, copy the Project URL and anon/public key. Never use the service-role key in browser code.
+5. Copy `.env.example` to `.env.local` in the repository root and fill in:
 
    ```env
    VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
    VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
    ```
 
-4. Run `npm run demo`, then use the Email sign-in or Sign up controls. Email confirmation may need to be completed depending on your Supabase Auth settings.
+6. Run `npm run demo` and open `http://localhost:3000/lightweight-charts-drawing/`. Use the Email sign-in or Sign up controls. If confirmation is enabled, confirm your email first.
 
 Drawings are saved per authenticated user and market symbol (not timeframe), using the library's existing `exportJSON()` / `importJSON()` format. Changes are debounced by about 500 ms. Row Level Security restricts each row to its owner. The demo uses the Supabase Auth and PostgREST HTTP APIs directly, so no service-role credential or additional browser SDK is required. The access/refresh tokens are held in \`sessionStorage\` (cleared when the browser tab session ends) and refreshed when needed. This reduces persistence compared with \`localStorage\`, but browser storage is still accessible to JavaScript and is not safe against XSS. A failed save remains in the local pending queue and is retried when online or after another edit.
