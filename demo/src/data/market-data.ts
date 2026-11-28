@@ -13,7 +13,8 @@ export function mapBinanceKline(row: unknown): Candle {
   let high: unknown;
   let low: unknown;
   let close: unknown;
-  if (Array.isArray(row) && row.length >= 6) {
+  if (Array.isArray(row)) {
+    if (row.length < 6) throw new Error("Invalid Binance kline");
     [openTime, open, high, low, close] = row;
   } else if (row !== null && typeof row === "object") {
     // REST klines are arrays; WebSocket kline events use an object with t/o/h/l/c.
