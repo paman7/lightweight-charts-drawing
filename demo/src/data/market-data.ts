@@ -32,7 +32,7 @@ export class BinanceProvider implements MarketDataProvider {
     let socket: WebSocket | undefined;
     let stopped = false;
     let retry = 0;
-    let timer: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let lastMessage = Date.now();
     const connect = () => {
       if (stopped) return;
@@ -56,7 +56,7 @@ export class BinanceProvider implements MarketDataProvider {
       };
     };
     connect();
-    const staleCheck = globalThis.setInterval(() => {
+    const staleCheck: ReturnType<typeof setInterval> = globalThis.setInterval(() => {
       if (!stopped && socket?.readyState === WebSocket.OPEN && Date.now() - lastMessage > 30_000) onState("stale");
     }, 5000);
     return () => {
