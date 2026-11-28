@@ -26,3 +26,6 @@ jobs:
       - run: npm run typecheck
 
       - run: npm test
+
+      # Build the distributable package as part of CI.
+      - run: npm run build
