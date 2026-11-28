@@ -11,7 +11,15 @@
  * «Keyboard off» reloads with `?keyboard=off` because the option is set once
  * at DrawingManager construction.
  */
-import { CandlestickSeries, createChart, type Time } from "lightweight-charts";
+import type { Time } from "lightweight-charts";
+
+declare global {
+  interface Window {
+    LightweightCharts: typeof import("lightweight-charts");
+  }
+}
+
+const { CandlestickSeries, createChart } = window.LightweightCharts;
 import * as lwcd from "../src";
 import { cacheImage, decodeImage, DrawingManager, isAnchorable, VERSION, type Drawing, type DrawingKind, type MagnetMode } from "../src";
 import { ICONS } from "./icons";
