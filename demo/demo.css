@@ -62,3 +62,30 @@ button { font: inherit; color: inherit; }
 #status { display: flex; align-items: center; gap: 12px; height: 28px; padding: 0 12px; border-top: 4px solid #1a1a1a; color: var(--muted); font-size: 12px; }
 #status b { color: var(--text); font-weight: 600; }
 kbd { font: 11px var(--font); padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); }
+
+
+/* Live market / optional Supabase controls */
+.market-controls, .auth-controls { display: flex; align-items: center; gap: 5px; }
+.market-controls select, .auth-controls input, .auth-controls button {
+  height: 30px; max-width: 110px; padding: 0 7px; border: 1px solid var(--line);
+  border-radius: 4px; background: var(--panel); color: var(--text); font: 12px var(--font);
+}
+.auth-controls input { width: 105px; }
+.auth-controls button { cursor: pointer; white-space: nowrap; }
+.auth-controls button:hover { background: var(--hover); }
+.feed-status, .sync-status { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.feed-status[data-state="live"] { color: #089981; }
+.feed-status[data-state="stale"], .feed-status[data-state="offline"] { color: #f23645; }
+@media (max-width: 1050px) {
+  .auth-controls input { width: 76px; }
+  .sync-status { display: none; }
+  .auth-controls button { padding: 0 5px; }
+}
+@media (max-width: 760px) {
+  #top { gap: 4px; padding: 0 5px; }
+  .brand { margin-right: 3px; }
+  .brand .name { font-size: 11px; }
+  .market-controls select { max-width: 75px; }
+  .auth-controls { display: none; }
+  .feed-status { display: none; }
+}
