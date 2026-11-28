@@ -46,6 +46,9 @@ export class SupabaseDrawingStore {
   }
   setSymbol(symbol: string): void {
     this.symbol = symbol;
+    this.busy = true;
+    this.manager.clear();
+    this.busy = false;
     void this.load(symbol);
   }
   attach(): void {
@@ -61,6 +64,7 @@ export class SupabaseDrawingStore {
     if (!this.session) { this.status(this.configured ? "Sign in to sync drawings" : "Supabase not configured"); return; }
     this.symbol = symbol;
     this.busy = true;
+    this.manager.clear();
     try {
       const response = await this.request(`/rest/v1/drawings?symbol=eq.${encodeURIComponent(symbol)}&select=payload&limit=1`);
       if (!response.ok) throw new Error(`Load failed (HTTP ${response.status})`);
