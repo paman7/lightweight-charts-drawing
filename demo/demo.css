@@ -43,13 +43,16 @@ button { font: inherit; color: inherit; }
 #chartWrap { flex: 1; position: relative; min-width: 0; }
 #chart { position: absolute; inset: 0; }
 
-#flyout { position: absolute; z-index: 20; min-width: 250px; max-height: calc(100% - 12px); overflow-y: auto; padding: 6px 0; background: var(--menu); border-radius: 6px; box-shadow: 0 2px 4px rgba(0, 0, 0, .2), 0 8px 24px rgba(0, 0, 0, .5); }
-.fly-head { padding: 10px 16px 4px; font-size: 11px; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
+#flyout { position: absolute; z-index: 20; width: 264px; max-width: calc(100vw - 64px); max-height: min(68dvh, calc(100% - 12px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0; background: var(--menu); border: 1px solid #292929; border-radius: 6px; box-shadow: 0 2px 4px rgba(0, 0, 0, .2), 0 8px 24px rgba(0, 0, 0, .5); }
+.fly-head { padding: 10px 12px 4px; font-size: 11px; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
 .fly-head:first-child { padding-top: 4px; }
-.fly-item { display: flex; align-items: center; gap: 16px; width: 100%; height: 34px; padding: 0 16px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; white-space: nowrap; }
+.fly-item { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; height: auto; padding: 6px 10px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; white-space: normal; }
 .fly-item:hover { background: var(--hover); }
 .fly-item.active { color: var(--accent); }
-.fly-item .hint { margin-left: auto; font-size: 11px; color: var(--muted); }
+.fly-item .fly-label { flex: 1 1 auto; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.fly-item .fly-icon { display: inline-flex; flex: 0 0 20px; width: 20px; height: 20px; align-items: center; justify-content: center; color: var(--muted); }
+.fly-item .fly-icon svg { display: block; width: 18px; height: 18px; }
+.fly-item .hint { flex: 0 0 auto; margin-left: auto; font-size: 10px; color: var(--muted); white-space: nowrap; }
 .emoji-grid { display: grid; grid-template-columns: repeat(8, 36px); gap: 2px; padding: 4px 10px 6px; }
 .emoji-grid button { width: 36px; height: 36px; border: 0; border-radius: 4px; background: none; font-size: 22px; cursor: pointer; }
 .emoji-grid button:hover { background: var(--hover); }
@@ -158,13 +161,16 @@ body { padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-
   .tool { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   #flyout {
     min-width: 0;
-    width: min(300px, calc(100vw - 12px));
-    max-height: min(58dvh, calc(100% - 68px));
+    width: min(236px, calc(100vw - 64px));
+    max-width: calc(100vw - 64px);
+    max-height: min(60dvh, calc(100% - 68px));
     padding: 6px 0;
     border: 1px solid var(--line);
     overscroll-behavior: contain;
   }
-  .fly-item { min-height: 44px; height: auto; gap: 8px; padding: 7px 12px; white-space: normal; }
+  .fly-item { min-height: 44px; height: auto; gap: 7px; padding: 7px 9px; white-space: normal; }
+  .fly-item .fly-icon { flex-basis: 18px; width: 18px; height: 18px; }
+  .fly-item .fly-icon svg { width: 16px; height: 16px; }
   .fly-item .hint { white-space: nowrap; font-size: 10px; }
   .fly-head { padding-left: 12px; }
   .emoji-grid { grid-template-columns: repeat(6, minmax(36px, 1fr)); }
